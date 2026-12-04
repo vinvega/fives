@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fives Daily Word</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, tactile, a morning puzzle with coffee
+   IDEA: a wooden letter-tile tray on a kitchen table
+   PICTURE: the 6x5 board itself, large, under a modest title
+   COLOUR and TYPE: paper white / night slate; green hit, mustard near, stone miss; Archivo
+   LAYOUT: header bar, board centred, keyboard pinned below, stats in a sheet */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#14171a);--ink:light-dark(#1b1d1f,#eceae4);--mute:light-dark(#6b6a66,#9a9993);--line:light-dark(#d6d2c8,#33383d);--key:light-dark(#e2ded4,#2c3136);--hit:#3f8f5a;--near:#c99a2e;--miss:light-dark(#8a877f,#454a50);--panel:light-dark(#fff,#1d2125)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--near);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:12px;padding:10px max(4vw,14px);border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:28px;font-weight:900;line-height:1.05;letter-spacing:-.5px}
+header .no{color:var(--mute);font-size:14px;flex:1}
+.ib{min-width:44px;height:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;font-weight:700;font-size:14px;padding:0 12px}
+</style>
+<header>
+  <h1>Fives</h1>
+  <span class="no" id="no"></span>
+  <button class="ib" id="helpBtn" aria-label="How to play">?</button>
+  <button class="ib" id="statsBtn">Stats</button>
+</header>
+
+<style>
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 8px;gap:14px}
+#board{display:grid;grid-template-rows:repeat(6,1fr);gap:6px;width:min(330px,88vw,calc((100dvh - 330px)*5/6));aspect-ratio:5/6}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.t{display:grid;place-items:center;border:2px solid var(--line);border-radius:6px;font-weight:900;font-size:clamp(20px,7vw,32px);text-transform:uppercase;background:var(--panel);user-select:none;transition:transform .12s}
+.t.f{border-color:var(--mute);transform:scale(1.04)}
+.t.hit,.t.near,.t.miss{color:#fff;border-color:transparent;animation:flip .45s both}
+.t.hit{background:var(--hit)}.t.near{background:var(--near)}.t.miss{background:var(--miss)}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+.row.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+#toast{position:fixed;top:72px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast.on{opacity:1}
+</style>
+<main>
+  <div id="board" aria-label="Game board"></div>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<style>
+#kb{width:100%;max-width:520px;margin:0 auto;padding:0 6px max(12px,env(safe-area-inset-bottom))}
+.kr{display:flex;gap:5px;margin-bottom:7px;justify-content:center}
+.k{flex:1;height:54px;border:0;border-radius:6px;background:var(--key);font-weight:700;font-size:15px;text-transform:uppercase;padding:0}
+.k.w{flex:1.6;font-size:12px}
+.k.hit{background:var(--hit);color:#fff}.k.near{background:var(--near);color:#fff}.k.miss{background:var(--miss);color:#fff}
+.sp{flex:.5}
+</style>
+<div id="kb"></div>
+
+<style>
+.veil{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;place-items:center;padding:16px;z-index:8}
+.veil.on{display:grid}
+.sheet{background:var(--panel);border-radius:16px;padding:22px;width:min(420px,100%);max-height:90dvh;overflow:auto;position:relative}
+.sheet h2{margin:0 0 14px;font-size:22px}
+.x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:none;font-size:22px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:6px;margin-bottom:18px}
+.nums b{display:block;font-size:30px;font-weight:900;line-height:1.1}
+.nums span{font-size:13px;color:var(--mute)}
+.bar{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px}
+.bar i{font-style:normal;width:12px;text-align:right}
+.bar div{background:var(--miss);color:#fff;text-align:right;padding:1px 8px;border-radius:4px;font-weight:700;min-width:26px}
+.bar div.cur{background:var(--hit)}
+.foot{display:flex;align-items:center;gap:12px;margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+.foot .nx{flex:1;font-size:13px;color:var(--mute)}.foot .nx b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+.go{height:48px;padding:0 20px;border:0;border-radius:10px;background:var(--hit);color:#fff;font-weight:700}
+.ans{margin:-6px 0 14px;font-size:15px}
+.help p{margin:0 0 10px}
+.demo{display:flex;gap:5px;margin:6px 0 4px}.demo .t{width:38px;height:38px;font-size:20px;animation:none}
+.small{font-size:13px;color:var(--mute)}
+</style>
+<div class="veil" id="statsV"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh">
+  <button class="x" data-close aria-label="Close">×</button>
+  <h2 id="sh">Statistics</h2>
+  <p class="ans" id="ans" hidden></p>
+  <div class="nums" id="nums"></div>
+  <h2 style="font-size:17px">Guess distribution</h2>
+  <div id="dist"></div>
+  <div class="foot" id="foot"><div class="nx">Next word in<b id="cd">--:--:--</b></div><button class="go" id="share">Share</button></div>
+  <p class="small">Stats are saved in this browser only.</p>
+</div></div>
+
+<div class="veil" id="helpV"><div class="sheet help" role="dialog" aria-modal="true" aria-labelledby="hh">
+  <button class="x" data-close aria-label="Close">×</button>
+  <h2 id="hh">How to play</h2>
+  <p>Guess the five-letter word in six tries. A new word arrives every day at midnight.</p>
+  <div class="demo"><span class="t hit">c</span><span class="t">r</span><span class="t">a</span><span class="t">n</span><span class="t">e</span></div>
+  <p class="small">Green: right letter, right spot.</p>
+  <div class="demo"><span class="t">p</span><span class="t near">i</span><span class="t">l</span><span class="t">o</span><span class="t">t</span></div>
+  <p class="small">Gold: in the word, wrong spot.</p>
+  <div class="demo"><span class="t">v</span><span class="t">a</span><span class="t">g</span><span class="t miss">u</span><span class="t">e</span></div>
+  <p class="small">Grey: not in the word.</p>
+  <p>Your streak, win rate and guess distribution are kept in this browser.</p>
+</div></div>
+
+<script>
+{
+const RAW=`about above abuse actor acute adapt admit adopt adult after again agent agree ahead alarm album alert alike alive allow alone along alter amber amble angel anger angle angry ankle apple apply apron arena argue arise armor aroma arrow aside asset audio audit avoid awake award aware awful bacon badge bagel baker basic basin batch beach beard beast begin being belly bench berry birth black blade blame bland blank blast blaze bleak blend bless blind blink bliss block bloom blown board boast bonus boost booth bound brain brake brand brass brave bread break brick bride brief bring brisk broad broke brook broom brown brush build bunch burst buyer cabin cable camel candy canoe cargo carry carve catch cause cedar chain chair chalk charm chart chase cheap check cheek cheer chess chest chief child chill chirp choir chord chunk cider cinch civic claim clamp clash class clean clear clerk click cliff climb cling clock close cloth cloud clown coach coast cocoa coral couch count court cover crack craft crane crash crate crawl crazy cream creek crisp crowd crown crumb crush crust curve cycle daily dairy daisy dance delta dense depot depth diary digit diner disco ditch dizzy dodge donor dough draft drain drama drawn dream dress drift drill drink drive dwarf eager eagle early earth easel eight elbow elder elect empty enjoy enter entry equal error essay event every exact exist extra fable faith false fancy feast fence ferry fever fiber field fifth fight final flair flame flash fleet flesh float flock flood floor flour fluid flute focus foggy force forge forty forum found frame fresh frost fruit fudge fully funny gauge ghost giant glade glass gleam glide globe gloom glory glove grace grade grain grand grant grape graph grasp grass gravy great green greet grill grind groan group grove guard guess guest guide habit happy harsh haste haven heart heavy hedge hello hinge hobby honey honor horse hotel house human humor hurry ideal image index inner input issue ivory jelly jewel joint jolly judge juice jumbo kayak knack kneel knife knock label laser later laugh layer learn lemon level light lilac linen liver llama lodge logic loose lunar lunch magic major mango maple march marsh match mayor medal melon mercy merit metal meter mimic minor mirth model moist money month moral motor mound mount mouse mouth movie music naval nerve never niche night noble noise north novel nurse oasis ocean offer often olive onion opera orbit order organ other otter outer owner oxide paint panel paper party pasta patch pause peace peach pearl pedal penny perch phase phone photo piano piece pilot pinch pitch pixel pizza place plain plane plant plate plaza plead pluck plumb plush point polar porch pound power press price pride prime print prism prize proof proud prune pulse punch pupil puppy purse quack quail quart queen quest quick quiet quilt quirk quite quota quote radar radio rainy rally ranch range rapid raven reach react ready realm rebel relax relay reply rhyme ridge rifle right rigid rinse risky rival river roast robin robot rocky rough round route royal rugby ruler rural salad salon sandy sauce scale scarf scene scent scone scoop scope score scout scrap sense serve seven shade shake shape share shark sharp sheep sheet shelf shell shift shine shirt shock shore short shout shrub sight silly since skate skill skirt slate sleep slice slide slope smart smile smoke snack snail snake sneak solar solid solve sonic sound south space spade spark speak spice spike spine spoon sport spray squad stack staff stage stair stamp stand stark start steam steel steep stern stick still stone stool storm story stove straw strip study stuff style sugar suite sunny super swamp sweet swift swing sword table taste teach thank theme thick thing think thorn three throw thumb tiger timer toast token topic torch total touch towel tower trace track trade trail train treat trend trial tribe trick truck truly trunk trust truth tulip tutor twist ultra uncle under unity until upper upset urban usage usual valid value vapor vault verse vivid vocal voice wagon waste watch water whale wheat wheel while whisk white whole woman world worry worth wound woven wrist yacht yearn yield young youth zebra zesty`;
+const WORDS=[...new Set(RAW.split(/\s+/).filter(w=>/^[a-z]{5}$/.test(w)))];
+// fixed shuffle so the daily order isn't alphabetical
+let seed=20260101;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
+for(let i=WORDS.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[WORDS[i],WORDS[j]]=[WORDS[j],WORDS[i]]}
+
+const EPOCH=new Date(2026,0,1);
+const today=()=>{const n=new Date();return Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-EPOCH)/864e5)};
+const DAY=today();
+const ANSWER=WORDS[((DAY%WORDS.length)+WORDS.length)%WORDS.length];
+const $=id=>document.getElementById(id);
+$('no').textContent='No. '+(DAY+1);
+
+const KEY='fives-v1';
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.stats)S={stats:{played:0,wins:0,streak:0,max:0,dist:[0,0,0,0,0,0],last:null},game:null};
+if(!S.game||S.game.day!==DAY)S.game={day:DAY,guesses:[],done:false,won:false};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+save();
+
+let cur='',busy=false;
+const G=S.game;
+
+function score(g,a){
+  const r=Array(5).fill('miss'),left={};
+  for(let i=0;i<5;i++){if(g[i]===a[i])r[i]='hit';else left[a[i]]=(left[a[i]]||0)+1}
+  for(let i=0;i<5;i++)if(r[i]!=='hit'&&left[g[i]]){r[i]='near';left[g[i]]--}
+  return r;
+}
+
+const board=$('board');
+board.innerHTML=Array.from({length:6},()=>'<div class="row">'+'<div class="t"></div>'.repeat(5)+'</div>').join('');
+const rows=[...board.children];
+
+function paintRow(i,word,res,anim){
+  [...rows[i].children].forEach((t,j)=>{
+    t.textContent=word[j]||'';
+    t.className='t'+(word[j]&&!res?' f':'');
+    if(res){t.style.animationDelay=anim?j*0.25+'s':'0s';if(!anim)t.style.animation='none';t.classList.add(res[j])}
+  });
+}
+
+const ROWS=['qwertyuiop','asdfghjkl','+zxcvbnm-'];
+$('kb').innerHTML=ROWS.map((r,i)=>'<div class="kr">'+(i===1?'<span class="sp"></span>':'')+[...r].map(c=>
+  c==='+'?'<button class="k w" data-k="Enter">Enter</button>':c==='-'?'<button class="k w" data-k="Backspace" aria-label="Delete">⌫</button>':`<button class="k" data-k="${c}">${c}</button>`).join('')+(i===1?'<span class="sp"></span>':'')+'</div>').join('');
+const rank={miss:1,near:2,hit:3};
+function paintKeys(){
+  const best={};
+  G.guesses.forEach(g=>score(g,ANSWER).forEach((s,j)=>{if((rank[s])>(rank[best[g[j]]]||0))best[g[j]]=s}));
+  document.querySelectorAll('.k[data-k]').forEach(k=>{const c=k.dataset.k;k.classList.remove('hit','near','miss');if(best[c])k.classList.add(best[c])});
+}
+
+let tt;function toast(m,ms=1600){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),ms)}
+
+function press(k){
+  if(G.done||busy)return;
+  if(k==='Enter')return submit();
+  if(k==='Backspace'){cur=cur.slice(0,-1)}
+  else if(/^[a-z]$/i.test(k)&&cur.length<5){cur+=k.toLowerCase()}
+  else return;
+  paintRow(G.guesses.length,cur,null);
+}
+
+function submit(){
+  const r=rows[G.guesses.length];
+  if(cur.length<5){toast('Not enough letters');r.classList.remove('shake');void r.offsetWidth;r.classList.add('shake');return}
+  const res=score(cur,ANSWER);
+  G.guesses.push(cur);
+  paintRow(G.guesses.length-1,cur,res,true);
+  const won=cur===ANSWER;cur='';busy=true;
+  if(won||G.guesses.length===6)finish(won);
+  save();
+  setTimeout(()=>{busy=false;paintKeys();
+    if(G.done){toast(won?['Genius','Magnificent','Impressive','Splendid','Great','Phew'][G.guesses.length-1]:ANSWER.toUpperCase(),2200);setTimeout(openStats,1500)}
+  },1400);
+}
+
+function finish(won){
+  G.done=true;G.won=won;const st=S.stats;
+  st.played++;
+  if(won){st.wins++;st.dist[G.guesses.length-1]++;st.streak=(st.last===DAY-1)?st.streak+1:1;st.last=DAY;st.max=Math.max(st.max,st.streak)}
+  else st.streak=0;
+}
+
+function openStats(){
+  const st=S.stats,streak=(st.last!==null&&st.last>=DAY-1)?st.streak:0;
+  $('nums').innerHTML=[[st.played,'Played'],[st.played?Math.round(st.wins/st.played*100):0,'Win %'],[streak,'Streak'],[st.max,'Best']].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('');
+  const m=Math.max(1,...st.dist);
+  $('dist').innerHTML=st.dist.map((n,i)=>`<div class="bar"><i>${i+1}</i><div class="${G.won&&G.guesses.length===i+1?'cur':''}" style="width:${Math.max(7,n/m*100)}%">${n}</div></div>`).join('');
+  $('foot').style.display=G.done?'flex':'none';
+  const a=$('ans');a.hidden=!(G.done&&!G.won);a.textContent='Today’s word was '+ANSWER.toUpperCase()+'.';
+  $('statsV').classList.add('on');
+}
+
+function tick(){
+  const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),s=Math.max(0,Math.floor((m-n)/1000));
+  $('cd').textContent=[s/3600,s%3600/60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':');
+  if(today()!==DAY)location.reload();
+}
+setInterval(tick,1000);tick();
+
+$('share').onclick=async()=>{
+  const e={hit:'🟩',near:'🟨',miss:'⬛'};
+  const txt=`Fives ${DAY+1} ${G.won?G.guesses.length:'X'}/6\n\n`+G.guesses.map(g=>score(g,ANSWER).map(s=>e[s]).join('')).join('\n');
+  try{await navigator.clipboard.writeText(txt);toast('Copied results')}catch(err){toast('Copy not allowed here')}
+};
+
+$('statsBtn').onclick=openStats;
+$('helpBtn').onclick=()=>$('helpV').classList.add('on');
+document.querySelectorAll('.veil').forEach(v=>v.addEventListener('click',e=>{if(e.target===v||e.target.closest('[data-close]'))v.classList.remove('on')}));
+$('kb').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){press(b.dataset.k);b.blur()}});
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='Escape'){document.querySelectorAll('.veil.on').forEach(v=>v.classList.remove('on'));return}
+  if(document.querySelector('.veil.on'))return;
+  if(e.key==='Enter'||e.key==='Backspace'||/^[a-z]$/i.test(e.key)){e.preventDefault();press(e.key)}
+});
+
+G.guesses.forEach((g,i)=>paintRow(i,g,score(g,ANSWER),false));
+paintKeys();
+if(G.done)setTimeout(openStats,400);
+else if(!S.stats.played&&!G.guesses.length)$('helpV').classList.add('on');
+}
+</script>
+</body>
+</html>
